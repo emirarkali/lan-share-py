@@ -49,8 +49,8 @@ Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açıl�
 
 ## Transfer notes / Aktarım
 
-- Use **Klasör seç** to keep folder paths. Empty directories are omitted. Existing files are never overwritten. Retry failed files manually. Check your backup before erasing originals.
-- Klasör seçimi alt klasör yollarını korur. Boş klasörler aktarılmaz. Aynı adlı dosyaların üzerine yazılmaz. Hata veren dosyaları tekrar yükleyin ve format öncesi yedeği doğrulayın.
+- Use **Klasör seç** to keep folder paths. Empty directories are omitted. Existing files are never overwritten. Failed uploads retry once at the end with the original relative path. Check your backup before erasing originals.
+- Klasör seçimi alt klasör yollarını korur. Boş klasörler aktarılmaz. Aynı adlı dosyaların üzerine yazılmaz. Hata veren dosyalar tur sonunda aynı klasör yoluyla bir kez daha denenir. Kalan hataları kontrol edin ve format öncesi yedeği doğrulayın.
 - Use a dedicated folder on NTFS or a Linux/macOS filesystem supporting hard links. Avoid links, junctions and concurrent local edits. Windows-incompatible names are filtered. ZIP downloads stream without compression.
 - Bağlantıyı bilen herkes erişim varsa dosyaları indirebilir ve yükleyebilir. HTTP şifresizdir. Yalnızca güvenilir ağlarda kullanın, internete açmayın.
 - Anyone who can reach the server with the link can read and upload files. HTTP is unencrypted. Use trusted networks only. Keep the URL private. Stop with Ctrl+C.

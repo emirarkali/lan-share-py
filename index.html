@@ -138,22 +138,29 @@
       byId('transferred').textContent = `${finished}/${files.length} dosya işlendi · Kaydedilen ${bytes(successfulBytes)} / ${bytes(total)}`;
     };
     showProgress(0);
-    for (const file of files) {
+    const retry = [];
+    async function transfer(file, retrying) {
       const name = file.webkitRelativePath || file.name;
-      byId('status').textContent = `Yükleniyor: ${name}`;
+      byId('status').textContent = retrying ? 'Tekrar yükleniyor: ' + name : 'Yükleniyor: ' + name;
       try {
         await uploadFile(file, name, showProgress);
         succeeded++;
         successfulBytes += file.size;
       } catch (error) {
+        if (!retrying) {
+          retry.push(file);
+          return;
+        }
         const row = document.createElement('li');
-        row.textContent = `${name}: ${error.message}`;
+        row.textContent = name + ': ' + error.message;
         byId('errors').append(row);
       }
       finished++;
       processedBytes += file.size;
       showProgress(0);
     }
+    for (const file of files) await transfer(file, false);
+    for (const file of retry) await transfer(file, true);
     const failures = files.length - succeeded;
     byId('status').textContent = failures ? `${succeeded} dosya kaydedildi, ${failures} dosya yüklenemedi.` : `Tamamlandı! ${succeeded} dosya başarıyla kaydedildi.`;
     uploading = false;
