@@ -27,9 +27,11 @@ python3 -m venv .venv
 
 ## Ağdan paylaşım / LAN sharing
 
-By default only this computer can connect. To share, replace the example IP with the host computer's LAN IPv4 address (Windows: ipconfig, Linux: ip -4 addr). Use the host's Tailscale IPv4 instead for a private tailnet. Each process listens on one address.
+Run the commands above to share automatically on the preferred private IPv4 address. If detection fails, the server falls back to loopback. For multiple adapters or VPNs, check the printed URL and override with --host if needed.
 
-Varsayılan erişim bu bilgisayarla sınırlıdır. Aşağıdaki örnek IP yerine paylaşımı açan bilgisayarın yerel IPv4 adresini yazın. Terminalde çıkan **tam bağlantıyı** arkadaşınıza gönderin. Güvenlik duvarı sorarsa yalnızca güvendiğiniz özel ağa izin verin.
+**Aynı ağda paylaşmak için yukarıdaki başlatma komutu yeterli.** Terminalde çıkan tam bağlantıyı arkadaşınıza gönderin. Özel ağ IP’si bulunamazsa yalnızca bu bilgisayardan erişim açılır. Birden fazla ağ veya VPN varsa adresi kontrol edin. Sadece kendi bilgisayarınızdan erişmek için `--host 127.0.0.1` kullanın.
+
+### İsteğe bağlı ayarlar / Optional overrides
 
 Windows:
 

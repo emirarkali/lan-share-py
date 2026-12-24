@@ -1,4 +1,6 @@
 import secrets
+import socket
+from ipaddress import IPv4Address, IPv4Network
 from pathlib import PureWindowsPath
 import argparse
 import errno
@@ -200,13 +202,41 @@ def create_server(root, host="127.0.0.1", port=8765):
     return server
 
 
+LAN_NETWORKS = tuple(IPv4Network(cidr) for cidr in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"
+))
+
+
+def detect_host():
+    # UDP connect asks the OS for a route without sending a packet.
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 80))
+            address = probe.getsockname()[0]
+            if any(IPv4Address(address) in network for network in LAN_NETWORKS):
+                return address
+    except OSError:
+        pass
+    try:
+        addresses = socket.gethostbyname_ex(socket.gethostname())[2]
+        for address in addresses:
+            if any(IPv4Address(address) in network for network in LAN_NETWORKS):
+                return address
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Share a folder over a trusted network")
     parser.add_argument("--root", type=Path, default=Path.home() / "LAN-Share")
-    parser.add_argument("--host", default="127.0.0.1", help="Local IPv4 address")
+    parser.add_argument("--host", help="Override automatic LAN IPv4 selection")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    with create_server(args.root, args.host, args.port) as server:
+    selected = args.host or detect_host()
+    if not args.host and selected == "127.0.0.1":
+        print("LAN IPv4 bulunamadı. Yalnızca bu bilgisayardan erişilebilir.")
+    with create_server(args.root, selected, args.port) as server:
         host, port = server.server_address
         print("Folder:", server.root)
         print(f"http://{host}:{port}{server.prefix}", flush=True)
