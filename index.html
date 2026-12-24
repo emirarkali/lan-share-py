@@ -97,6 +97,26 @@
       const total = data.files.reduce((sum, file) => sum + file.size, 0);
       byId('summary').textContent = `${data.files.length} dosya · ${bytes(total)}`;
       const fragment = document.createDocumentFragment();
+      const folders = new Map();
+      for (const file of data.files) {
+        const parts = file.name.split('/');
+        parts.pop();
+        let folder = '';
+        for (const part of parts) {
+          folder = folder ? folder + '/' + part : part;
+          folders.set(folder, (folders.get(folder) || 0) + file.size);
+        }
+      }
+      for (const [folder, totalSize] of folders) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.textContent = folder + ' · ZIP indir';
+        link.href = 'backup.zip?folder=' + encodeURIComponent(folder);
+        const size = document.createElement('span');
+        size.textContent = bytes(totalSize);
+        row.append(link, size);
+        fragment.append(row);
+      }
       for (const file of data.files) {
         const row = document.createElement('li');
         const link = document.createElement('a');

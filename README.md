@@ -49,6 +49,8 @@ Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açıl�
 
 ## Transfer notes / Aktarım
 
+**ZIP indir** ile yalnızca seçilen klasör ve altındaki dosyalar indirilir. Her alt klasörün de ayrı indirme bağlantısı vardır. / Choose **ZIP indir** to download an individual folder including its subfolders.
+
 Aynı klasörü yeniden seçtiğinizde yalnızca eksik dosyalar gönderilir. Aynı göreli yol ve boyuttaki dosyalar atlanır. Boyut farklıysa mevcut dosya korunur ve uyarı gösterilir. İçerik karşılaştırması yapılmaz.
 
 Reselect a folder to upload missing files only. Matching relative paths and sizes are skipped without comparing contents. Size conflicts are reported without overwriting.

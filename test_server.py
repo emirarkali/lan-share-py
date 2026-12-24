@@ -49,6 +49,20 @@ class ShareTest(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
                 self.assertEqual(archive.read(name), data)
 
+    def test_folder_zip(self):
+        folder = "Arşiv/Yaz & Kış"
+        self.upload(folder + "/alt/video.bin", b"video")
+        self.upload(folder + "2/other.bin", b"other")
+        self.upload("root.txt", b"root")
+        with urlopen(self.base + "backup.zip?folder=" + quote(folder)) as response:
+            with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
+                self.assertEqual(archive.namelist(), ["alt/video.bin"])
+                self.assertEqual(archive.read("alt/video.bin"), b"video")
+        for name in ["..", ".incoming", "root.txt", "missing"]:
+            with self.assertRaises(HTTPError) as error:
+                urlopen(self.base + "backup.zip?folder=" + quote(name))
+            self.assertEqual(error.exception.code, 404)
+
     def test_login(self):
         root = self.base.removesuffix(self.server.prefix) + "/"
         with urlopen(root) as response:

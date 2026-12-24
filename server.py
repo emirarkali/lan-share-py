@@ -78,8 +78,8 @@ class ShareHandler(BaseHTTPRequestHandler):
             raise ValueError("Geçersiz dosya yolu.")
         return path
 
-    def entries(self):
-        root = self.server.root
+    def entries(self, root=None):
+        root = root or self.server.root
         for dirname, directories, files in os.walk(root):
             directories[:] = sorted(
                 name for name in directories if name.lower() != ".incoming" and portable(name) and
@@ -136,17 +136,28 @@ class ShareHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
         elif route == "backup.zip":
-            files = [path for path, _ in self.entries()]
+            folder = self.server.root
+            filename = "backup.zip"
+            if "folder" in query:
+                try:
+                    folder = self.file_path(query["folder"][0])
+                    if not folder.is_dir():
+                        raise FileNotFoundError
+                except (ValueError, OSError):
+                    self.send_error(404)
+                    return
+                filename = folder.name + ".zip"
+            files = [path for path, _ in self.entries(folder)]
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", 'attachment; filename="backup.zip"')
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename, safe=""))
             self.send_header("Connection", "close")
             self.end_headers()
             try:
                 with zipfile.ZipFile(self.wfile, "w", compression=zipfile.ZIP_STORED,
                                      allowZip64=True, strict_timestamps=False) as archive:
                     for path in files:
-                        archive.write(path, path.relative_to(self.server.root).as_posix())
+                        archive.write(path, path.relative_to(folder).as_posix())
             except (BrokenPipeError, ConnectionResetError):
                 pass
         else:
