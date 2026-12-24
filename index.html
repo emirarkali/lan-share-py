@@ -74,6 +74,12 @@
 </main>
 <script>
   const byId = id => document.getElementById(id);
+  function formatEta(seconds) {
+    const total = Math.ceil(seconds);
+    const parts = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
+    return parts.map(part => String(part).padStart(2, '0')).join(':');
+  }
+
   const bytes = amount => {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     let index = 0;
@@ -168,8 +174,13 @@
           const elapsed = (performance.now() - started) / 1000;
           const percent = file.size ? loaded / file.size * 100 : 100;
           byId('file-progress').value = percent;
-          const speed = elapsed > 0 && loaded ? bytes(loaded / elapsed) + '/sn' : 'Başlıyor…';
-          const info = loaded === file.size ? 'Sunucu onayı bekleniyor…' : speed;
+          let info = 'Başlıyor…';
+          if (loaded === file.size) {
+            info = 'Sunucu onayı bekleniyor…';
+          } else if (elapsed > 0 && loaded > 0) {
+            const rate = loaded / elapsed;
+            info = bytes(rate) + '/sn · Tahmini kalan: ' + formatEta((file.size - loaded) / rate);
+          }
           byId('file-details').textContent = `%${Math.floor(percent)} · ${bytes(loaded)} / ${bytes(file.size)} · ${info}`;
           showProgress(loaded);
         };

@@ -1,5 +1,6 @@
 import socket
 import time
+import math
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import PureWindowsPath
 import argparse
@@ -18,6 +19,12 @@ from access import AttemptLimit, new_token
 
 BUFFER_SIZE = 1024 * 1024
 PAGE = Path(__file__).with_name("index.html").read_bytes()
+
+
+def format_eta(seconds):
+    hours, remainder = divmod(math.ceil(seconds), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
 def portable(part):
@@ -174,10 +181,11 @@ class ShareHandler(BaseHTTPRequestHandler):
                     now = time.monotonic()
                     if now - last_report >= 2:
                         received = size - remaining
+                        rate = received / (now - started)
                         self.log_message(
-                            "%s %.1f%% | %.1f / %.1f MiB | %.1f MiB/s",
+                            "%s %.1f%% | %.1f / %.1f MiB | %.1f MiB/s | Tahmini kalan: %s",
                             name, received * 100 / size, received / 1048576,
-                            size / 1048576, received / (now - started) / 1048576,
+                            size / 1048576, rate / 1048576, format_eta(remaining / rate),
                         )
                         last_report = now
                 output.flush()
