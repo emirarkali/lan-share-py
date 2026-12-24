@@ -45,7 +45,7 @@ Linux / macOS:
 .venv/bin/python server.py --host 192.168.1.25 --root "$HOME/Yedek" --port 8765
 ```
 
-Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açılışta yeni bir bağlantı üretilir. Aktarım bitince Ctrl+C ile kapatın. Dosyalar diskte kalır.
+Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açılışta üç rastgele kelimeden oluşan bir bağlantı üretilir (örnek: `nature-home-old`). Aynı IP’den 30 yanlış denemeden sonra o IP’nin erişimi en fazla bir dakika bekletilir. Aktarım bitince Ctrl+C ile kapatın. Dosyalar diskte kalır.
 
 ## Transfer notes / Aktarım
 

@@ -1,4 +1,3 @@
-import secrets
 import socket
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import PureWindowsPath
@@ -12,6 +11,8 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
+
+from access import AttemptLimit, new_token
 
 
 BUFFER_SIZE = 1024 * 1024
@@ -43,7 +44,11 @@ class ShareHandler(BaseHTTPRequestHandler):
     def route(self):
         url = urlsplit(self.path)
         prefix = self.server.prefix
-        if not url.path.startswith(prefix):
+        valid = url.path.startswith(prefix)
+        if not self.server.attempts.allow(self.client_address[0], valid):
+            self.send_error(429)
+            return None, {}
+        if not valid:
             self.send_error(404)
             return None, {}
         return url.path[len(prefix):], parse_qs(url.query)
@@ -198,7 +203,8 @@ def create_server(root, host="127.0.0.1", port=8765):
     server = ThreadingHTTPServer((host, port), ShareHandler)
     server.root = root
     server.incoming = incoming
-    server.prefix = "/" + secrets.token_urlsafe(24) + "/"
+    server.attempts = AttemptLimit()
+    server.prefix = "/" + new_token() + "/"
     return server
 
 

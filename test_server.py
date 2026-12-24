@@ -29,6 +29,11 @@ class ShareTest(unittest.TestCase):
                              method="PUT"), timeout=5) as response:
             return response.status
 
+    def test_short_link(self):
+        self.assertRegex(self.server.prefix, r"^/[a-z]+-[a-z]+-[a-z]+/$")
+        with urlopen(self.base) as response:
+            self.assertEqual(response.status, 200)
+
     def test_transfer(self):
         name = "Fotoğraflar/örnek #1.bin"
         data = bytes(range(256)) * 5000
