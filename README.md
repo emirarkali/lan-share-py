@@ -49,6 +49,10 @@ Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açıl�
 
 ## Transfer notes / Aktarım
 
+Aynı klasörü yeniden seçtiğinizde yalnızca eksik dosyalar gönderilir. Aynı göreli yol ve boyuttaki dosyalar atlanır. Boyut farklıysa mevcut dosya korunur ve uyarı gösterilir. İçerik karşılaştırması yapılmaz.
+
+Reselect a folder to upload missing files only. Matching relative paths and sizes are skipped without comparing contents. Size conflicts are reported without overwriting.
+
 - Use **Klasör seç** to keep folder paths. Empty directories are omitted. Existing files are never overwritten. Failed uploads retry once at the end with the original relative path. Check your backup before erasing originals.
 - Klasör seçimi alt klasör yollarını korur. Boş klasörler aktarılmaz. Aynı adlı dosyaların üzerine yazılmaz. Hata veren dosyalar tur sonunda aynı klasör yoluyla bir kez daha denenir. Kalan hataları kontrol edin ve format öncesi yedeği doğrulayın.
 - Use a dedicated folder on NTFS or a Linux/macOS filesystem supporting hard links. Avoid links, junctions and concurrent local edits. Windows-incompatible names are filtered. ZIP downloads stream without compression.

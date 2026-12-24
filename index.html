@@ -131,11 +131,26 @@
     byId('choose-files').disabled = byId('choose-folder').disabled = true;
     byId('progress-box').hidden = false;
     byId('errors').replaceChildren();
+    byId('status').textContent = 'Mevcut dosyalar kontrol ediliyor…';
+    byId('progress').value = 0;
+    byId('transferred').textContent = '';
+    let existing;
+    try {
+      const response = await fetch('files', {cache: 'no-store'});
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      existing = new Map(data.files.map(file => [file.name, file.size]));
+    } catch {
+      byId('status').textContent = 'Dosya listesi alınamadı. Bağlantıyı kontrol edip tekrar seç.';
+      uploading = false;
+      byId('choose-files').disabled = byId('choose-folder').disabled = false;
+      return;
+    }
     const total = files.reduce((sum, file) => sum + file.size, 0);
-    let finished = 0, succeeded = 0, successfulBytes = 0, processedBytes = 0;
+    let skipped = 0, finished = 0, succeeded = 0, successfulBytes = 0, processedBytes = 0;
     const showProgress = current => {
       byId('progress').value = total ? (processedBytes + current) / total * 100 : finished / files.length * 100;
-      byId('transferred').textContent = `${finished}/${files.length} dosya işlendi · Kaydedilen ${bytes(successfulBytes)} / ${bytes(total)}`;
+      byId('transferred').textContent = `${finished}/${files.length} dosya işlendi · Yedeklenen ${bytes(successfulBytes)} / ${bytes(total)}`;
     };
     showProgress(0);
     const retry = [];
@@ -159,10 +174,28 @@
       processedBytes += file.size;
       showProgress(0);
     }
-    for (const file of files) await transfer(file, false);
+    for (const file of files) {
+      const name = file.webkitRelativePath || file.name;
+      if (!existing.has(name)) {
+        await transfer(file, false);
+        continue;
+      }
+      if (existing.get(name) === file.size) {
+        skipped++;
+        successfulBytes += file.size;
+      } else {
+        const row = document.createElement('li');
+        row.textContent = name + ': Boyut farklı, mevcut dosya korundu. Dosyaları kontrol et.';
+        byId('errors').append(row);
+      }
+      finished++;
+      processedBytes += file.size;
+      showProgress(0);
+    }
     for (const file of retry) await transfer(file, true);
-    const failures = files.length - succeeded;
-    byId('status').textContent = failures ? `${succeeded} dosya kaydedildi, ${failures} dosya yüklenemedi.` : `Tamamlandı! ${succeeded} dosya başarıyla kaydedildi.`;
+    const failures = files.length - succeeded - skipped;
+    const summary = `${succeeded} yüklendi, ${skipped} zaten vardı, ${failures} yüklenemedi.`;
+    byId('status').textContent = failures ? summary : 'Tamamlandı! ' + summary;
     uploading = false;
     byId('choose-files').disabled = byId('choose-folder').disabled = false;
     refresh();
