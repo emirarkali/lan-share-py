@@ -30,7 +30,7 @@ class ShareTest(unittest.TestCase):
             return response.status
 
     def test_short_link(self):
-        self.assertRegex(self.server.prefix, r"^/[a-z]+-[a-z]+-[a-z]+/$")
+        self.assertRegex(self.server.prefix, r"^/[a-z]+/$")
         with urlopen(self.base) as response:
             self.assertEqual(response.status, 200)
 
@@ -48,6 +48,16 @@ class ShareTest(unittest.TestCase):
         with urlopen(self.base + "backup.zip") as response:
             with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
                 self.assertEqual(archive.read(name), data)
+
+    def test_login(self):
+        root = self.base.removesuffix(self.server.prefix) + "/"
+        with urlopen(root) as response:
+            page = response.read()
+            self.assertEqual(page.count(b"<input"), 1)
+            self.assertNotIn(self.server.prefix.encode(), page)
+        with self.assertRaises(HTTPError) as error:
+            urlopen(root + "invalidword/")
+        self.assertEqual(error.exception.code, 403)
 
     def test_access(self):
         with self.assertRaises(HTTPError) as error:

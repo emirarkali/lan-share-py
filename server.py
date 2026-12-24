@@ -18,6 +18,7 @@ from access import AttemptLimit, new_token
 
 
 BUFFER_SIZE = 1024 * 1024
+LOGIN = Path(__file__).with_name("login.html").read_bytes()
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 
 
@@ -57,7 +58,10 @@ class ShareHandler(BaseHTTPRequestHandler):
             self.send_error(429)
             return None, {}
         if not valid:
-            self.send_error(404)
+            if self.command == "GET" and url.path.count("/") == 2 and url.path.endswith("/"):
+                self.send_bytes(LOGIN, "text/html; charset=utf-8", 403)
+            else:
+                self.send_error(404)
             return None, {}
         return url.path[len(prefix):], parse_qs(url.query)
 
@@ -102,6 +106,9 @@ class ShareHandler(BaseHTTPRequestHandler):
                         "application/json; charset=utf-8", status)
 
     def do_GET(self):
+        if urlsplit(self.path).path == "/":
+            self.send_bytes(LOGIN, "text/html; charset=utf-8")
+            return
         route, query = self.route()
         if route is None:
             return
@@ -212,7 +219,7 @@ class ShareHandler(BaseHTTPRequestHandler):
                 tmp.unlink(missing_ok=True)
 
 
-def create_server(root, host="127.0.0.1", port=8765):
+def create_server(root, host="127.0.0.1", port=8000):
     root = root.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     incoming = root / ".incoming"
@@ -256,7 +263,7 @@ def main():
     parser = argparse.ArgumentParser(description="Share a folder over a trusted network")
     parser.add_argument("--root", type=Path, default=Path.home() / "LAN-Share")
     parser.add_argument("--host", help="Override automatic LAN IPv4 selection")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     selected = args.host or detect_host()
     if not args.host and selected == "127.0.0.1":
@@ -264,6 +271,8 @@ def main():
     with create_server(args.root, selected, args.port) as server:
         host, port = server.server_address
         print("Folder:", server.root)
+        print(f"http://{host}:{port}/")
+        print("Erişim kelimesi:", server.prefix.strip("/"))
         print(f"http://{host}:{port}{server.prefix}", flush=True)
         try:
             server.serve_forever()

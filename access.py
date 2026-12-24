@@ -40,7 +40,7 @@ summer tall tent tiny toast tower trail violet walk wheel wing wolf yard
 
 
 def new_token():
-    return "-".join(secrets.choice(WORDS) for _ in range(3))
+    return secrets.choice(WORDS)
 
 
 class AttemptLimit:
@@ -58,7 +58,7 @@ class AttemptLimit:
                 self.failures.clear()
                 self.reset_at = now + 60
             count = self.failures.get(client, 0)
-            if count >= 30:
+            if count >= 5:
                 return False
             if not valid:
                 self.failures[client] = count + 1

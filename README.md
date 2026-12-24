@@ -36,16 +36,16 @@ Run the commands above to share automatically on the preferred private IPv4 addr
 Windows:
 
 ```powershell
-.venv\Scripts\python.exe server.py --host 192.168.1.25 --root "D:\Yedek" --port 8765
+.venv\Scripts\python.exe server.py --host 192.168.1.25 --root "D:\Yedek" --port 8000
 ```
 
 Linux / macOS:
 
 ```sh
-.venv/bin/python server.py --host 192.168.1.25 --root "$HOME/Yedek" --port 8765
+.venv/bin/python server.py --host 192.168.1.25 --root "$HOME/Yedek" --port 8000
 ```
 
-Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açılışta üç rastgele kelimeden oluşan bir bağlantı üretilir (örnek: `nature-home-old`). Aynı IP’den 30 yanlış denemeden sonra o IP’nin erişimi en fazla bir dakika bekletilir. Aktarım bitince Ctrl+C ile kapatın. Dosyalar diskte kalır.
+Varsayılan klasör kullanıcı dizinindeki LAN-Share klasörüdür. Her açılışta tek rastgele kelime seçilir. `http://192.168.1.25:8000/` gibi bir adresi açıp kelimeyi yazın veya terminaldeki tam bağlantıyı kullanın. Tek kelime kolay tahmin edilir, yalnızca güvenilir ağlarda kullanın. Aynı IP’den 5 yanlış denemeden sonra o IP’nin erişimi en fazla bir dakika bekletilir. Aktarım bitince Ctrl+C ile kapatın. Dosyalar diskte kalır.
 
 ## Transfer notes / Aktarım
 

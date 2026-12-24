@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAN Share · Giriş</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100vh;background:#f1f5f9;color:#172033;font:16px system-ui,sans-serif}
+form{width:min(90%,380px);padding:30px;background:white;border:1px solid #dbe2ea;border-radius:16px}
+h1{margin:0 0 24px;font-size:26px}
+input,button{width:100%;font:inherit;padding:12px;border:1px solid #cad5e1;border-radius:9px;margin-top:10px}
+button{background:#17664e;color:white;font-weight:600;cursor:pointer}
+p{color:#a32626;margin-bottom:0}
+</style>
+<form id="login" method="post">
+<h1>LAN Share</h1>
+<label for="key">Erişim kelimesi</label>
+<input id="key" required autofocus autocomplete="off" autocapitalize="none" spellcheck="false">
+<button>Giriş yap</button>
+<p role="alert" hidden>Kelime yanlış. Tekrar dene.</p>
+</form>
+<script>
+if (location.pathname !== '/') document.querySelector('p').hidden = false;
+document.getElementById('login').onsubmit = event => {
+  event.preventDefault();
+  const word = document.getElementById('key').value.trim().toLowerCase();
+  if (/^[a-z]+$/.test(word)) location.replace('/' + word + '/');
+  else document.querySelector('p').hidden = false;
+};
+</script>
+</html>
