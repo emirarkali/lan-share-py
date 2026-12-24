@@ -1,4 +1,5 @@
 import socket
+import time
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import PureWindowsPath
 import argparse
@@ -163,12 +164,22 @@ class ShareHandler(BaseHTTPRequestHandler):
             with tempfile.NamedTemporaryFile(dir=self.server.incoming, delete=False) as output:
                 tmp = Path(output.name)
                 remaining = size
+                started = last_report = time.monotonic()
                 while remaining:
                     data = self.rfile.read(min(remaining, BUFFER_SIZE))
                     if not data:
                         raise ConnectionError("Aktarım yarıda kesildi.")
                     output.write(data)
                     remaining -= len(data)
+                    now = time.monotonic()
+                    if now - last_report >= 2:
+                        received = size - remaining
+                        self.log_message(
+                            "%s %.1f%% | %.1f / %.1f MiB | %.1f MiB/s",
+                            name, received * 100 / size, received / 1048576,
+                            size / 1048576, received / (now - started) / 1048576,
+                        )
+                        last_report = now
                 output.flush()
                 os.fsync(output.fileno())
             if modified is not None:

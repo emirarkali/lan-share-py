@@ -51,7 +51,11 @@
     </div>
     <div id="progress-box" hidden>
       <div id="status" role="status"></div>
-      <progress id="progress" max="100" value="0"></progress>
+      <div id="current-file" hidden>
+        <progress id="file-progress" aria-label="Bu dosya" max="100" value="0"></progress>
+        <p id="file-details" class="muted"></p>
+      </div>
+      <progress aria-label="Toplam ilerleme" id="progress" max="100" value="0"></progress>
       <p id="transferred" class="muted"></p>
       <ul id="errors"></ul>
     </div>
@@ -158,7 +162,19 @@
       const name = file.webkitRelativePath || file.name;
       byId('status').textContent = retrying ? 'Tekrar yükleniyor: ' + name : 'Yükleniyor: ' + name;
       try {
-        await uploadFile(file, name, showProgress);
+        const started = performance.now();
+        byId('current-file').hidden = false;
+        const updateFile = loaded => {
+          const elapsed = (performance.now() - started) / 1000;
+          const percent = file.size ? loaded / file.size * 100 : 100;
+          byId('file-progress').value = percent;
+          const speed = elapsed > 0 && loaded ? bytes(loaded / elapsed) + '/sn' : 'Başlıyor…';
+          const info = loaded === file.size ? 'Sunucu onayı bekleniyor…' : speed;
+          byId('file-details').textContent = `%${Math.floor(percent)} · ${bytes(loaded)} / ${bytes(file.size)} · ${info}`;
+          showProgress(loaded);
+        };
+        updateFile(0);
+        await uploadFile(file, name, updateFile);
         succeeded++;
         successfulBytes += file.size;
       } catch (error) {
@@ -169,6 +185,8 @@
         const row = document.createElement('li');
         row.textContent = name + ': ' + error.message;
         byId('errors').append(row);
+      } finally {
+        byId('current-file').hidden = true;
       }
       finished++;
       processedBytes += file.size;
