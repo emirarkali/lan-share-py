@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Dosya yedekleme</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px; background: #f1f5f9; color: #172033; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 780px; margin: auto; }
+    h1 { font-size: 30px; margin: 0 0 4px; }
+    h2 { font-size: 20px; margin: 0 0 14px; }
+    p { margin: 0; }
+    .muted { color: #506178; }
+    section { background: white; border: 1px solid #dbe2ea; border-radius: 16px; padding: 24px; margin-top: 20px; }
+    .actions, .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .heading { justify-content: space-between; }
+    button, .button { font: inherit; font-weight: 600; border: 1px solid #cad5e1; border-radius: 9px; padding: 10px 15px; background: white; color: #1d3550; text-decoration: none; cursor: pointer; }
+    .primary { background: #17664e; border-color: #17664e; color: white; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #drop { border: 2px dashed #c5d3df; border-radius: 12px; padding: 22px; margin: 16px 0; }
+    #drop.active { background: #e8f6ef; border-color: #17664e; }
+    #drop p { margin-bottom: 12px; }
+    #status { overflow-wrap: anywhere; font-weight: 600; }
+    progress { width: 100%; height: 16px; margin: 8px 0 4px; accent-color: #17664e; }
+    #errors { color: #a32626; margin: 8px 0 0; padding-left: 20px; max-height: 180px; overflow: auto; }
+    #errors:empty { display: none; }
+    #file-list { list-style: none; padding: 0; margin: 12px 0 0; max-height: 440px; overflow: auto; }
+    #file-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #e7edf3; padding: 10px 0; }
+    #file-list a { color: #17664e; overflow-wrap: anywhere; }
+    #file-list span { white-space: nowrap; color: #506178; }
+    .empty { color: #506178; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Dosya yedekleme</h1>
+  <p id="capacity" class="muted">Boş disk alanı hesaplanıyor…</p>
+  <section>
+    <h2>Dosya veya klasör yükle</h2>
+    <p class="muted">Aktarım tamamlanana kadar bu sayfayı açık tut.</p>
+    <div id="drop">
+      <p>Dosyalarını buraya sürükle veya seç:</p>
+      <div class="actions">
+        <button class="primary" id="choose-files">Dosya seç</button>
+        <button id="choose-folder">Klasör seç</button>
+      </div>
+      <input type="file" id="files" multiple hidden>
+      <input type="file" id="folder" webkitdirectory multiple hidden>
+    </div>
+    <div id="progress-box" hidden>
+      <div id="status" role="status"></div>
+      <progress id="progress" max="100" value="0"></progress>
+      <p id="transferred" class="muted"></p>
+      <ul id="errors"></ul>
+    </div>
+  </section>
+  <section>
+    <div class="heading">
+      <h2>Yedeklenen dosyalar</h2>
+      <div class="actions">
+        <button id="refresh">Yenile</button>
+        <a class="button primary" href="backup.zip">Tümünü ZIP olarak indir</a>
+      </div>
+    </div>
+    <p class="muted" id="summary">Yükleniyor…</p>
+    <ul id="file-list"></ul>
+  </section>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const bytes = amount => {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let index = 0;
+    while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index++; }
+    return `${amount.toLocaleString('tr-TR', {maximumFractionDigits: index ? 2 : 0})} ${units[index]}`;
+  };
+  let uploading = false;
+
+  async function refresh() {
+    try {
+      const response = await fetch('files', {cache: 'no-store'});
+      if (!response.ok) throw new Error('Dosya listesi alınamadı.');
+      const data = await response.json();
+      byId('capacity').textContent = `${bytes(data.free)} boş disk alanı`;
+      const total = data.files.reduce((sum, file) => sum + file.size, 0);
+      byId('summary').textContent = `${data.files.length} dosya · ${bytes(total)}`;
+      const fragment = document.createDocumentFragment();
+      for (const file of data.files) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.textContent = file.name;
+        link.href = `download?name=${encodeURIComponent(file.name)}`;
+        const size = document.createElement('span');
+        size.textContent = bytes(file.size);
+        row.append(link, size);
+        fragment.append(row);
+      }
+      if (!data.files.length) {
+        const empty = document.createElement('li');
+        empty.textContent = 'Henüz dosya yüklenmedi.';
+        empty.className = 'empty';
+        fragment.append(empty);
+      }
+      byId('file-list').replaceChildren(fragment);
+    } catch (error) {
+      byId('summary').textContent = 'Bağlantı kurulamadı. Tekrar yenile.';
+    }
+  }
+
+  function uploadFile(file, name, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', `upload?name=${encodeURIComponent(name)}&modified=${file.lastModified}`);
+      xhr.upload.addEventListener('progress', event => onProgress(event.loaded));
+      xhr.onload = () => {
+        if (xhr.status === 201) { resolve(); return; }
+        let message = `Sunucu hatası (${xhr.status})`;
+        try { message = JSON.parse(xhr.responseText).error || message; } catch (_) {}
+        reject(new Error(message));
+      };
+      xhr.onerror = () => reject(new Error('Bağlantı kesildi. Dosyayı yeniden deneyebilirsin.'));
+      xhr.send(file);
+    });
+  }
+
+  async function upload(files) {
+    if (uploading || files.length === 0) return;
+    uploading = true;
+    byId('choose-files').disabled = byId('choose-folder').disabled = true;
+    byId('progress-box').hidden = false;
+    byId('errors').replaceChildren();
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    let finished = 0, succeeded = 0, successfulBytes = 0, processedBytes = 0;
+    const showProgress = current => {
+      byId('progress').value = total ? (processedBytes + current) / total * 100 : finished / files.length * 100;
+      byId('transferred').textContent = `${finished}/${files.length} dosya işlendi · Kaydedilen ${bytes(successfulBytes)} / ${bytes(total)}`;
+    };
+    showProgress(0);
+    for (const file of files) {
+      const name = file.webkitRelativePath || file.name;
+      byId('status').textContent = `Yükleniyor: ${name}`;
+      try {
+        await uploadFile(file, name, showProgress);
+        succeeded++;
+        successfulBytes += file.size;
+      } catch (error) {
+        const row = document.createElement('li');
+        row.textContent = `${name}: ${error.message}`;
+        byId('errors').append(row);
+      }
+      finished++;
+      processedBytes += file.size;
+      showProgress(0);
+    }
+    const failures = files.length - succeeded;
+    byId('status').textContent = failures ? `${succeeded} dosya kaydedildi, ${failures} dosya yüklenemedi.` : `Tamamlandı! ${succeeded} dosya başarıyla kaydedildi.`;
+    uploading = false;
+    byId('choose-files').disabled = byId('choose-folder').disabled = false;
+    refresh();
+  }
+
+  byId('choose-files').onclick = () => byId('files').click();
+  byId('choose-folder').onclick = () => byId('folder').click();
+  for (const id of ['files', 'folder']) {
+    byId(id).onchange = event => {
+      const files = Array.from(event.target.files);
+      event.target.value = '';
+      upload(files);
+    };
+  }
+  const drop = byId('drop');
+  drop.ondragover = event => { event.preventDefault(); drop.classList.add('active'); };
+  drop.ondragleave = () => drop.classList.remove('active');
+  drop.ondrop = event => {
+    event.preventDefault();
+    drop.classList.remove('active');
+    if (Array.from(event.dataTransfer.items).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
+      alert('Klasör yüklemek için Klasör seç düğmesini kullan.');
+      return;
+    }
+    upload(Array.from(event.dataTransfer.files));
+  };
+  byId('refresh').onclick = refresh;
+  window.addEventListener('beforeunload', event => { if (uploading) { event.preventDefault(); event.returnValue = ''; } });
+  refresh();
+</script>
+</body>
+</html>
