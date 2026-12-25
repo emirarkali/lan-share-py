@@ -36,6 +36,15 @@
     #file-list a { color: #17664e; overflow-wrap: anywhere; }
     #file-list span { white-space: nowrap; color: #506178; }
     .empty { color: #506178; }
+    dialog { width: min(94vw, 560px); border: 1px solid #dbe2ea; border-radius: 16px; padding: 22px; color: inherit; }
+    dialog::backdrop { background: #17203380; }
+    dialog p, dialog select { margin: 10px 0; overflow-wrap: anywhere; }
+    dialog textarea, dialog select { width: 100%; border: 1px solid #cad5e1; border-radius: 8px; padding: 10px; background: #f6f9fc; color: inherit; }
+    dialog textarea { resize: vertical; overflow-wrap: anywhere; margin-bottom: 8px; }
+    #file-list .row { flex-wrap: wrap; gap: 8px; }
+    #file-list .row > button:first-child { flex: 1; min-width: 90px; }
+    #file-list .row button.aria { color: #17664e; border: 1px solid #cad5e1; padding: 5px 9px; }
+    #file-list button.aria::before { content: none; }
   </style>
 </head>
 <body>
@@ -86,13 +95,36 @@
       <p id="compare-status" role="status"></p>
       <div class="actions">
         <button id="start-download" class="primary" hidden>İndirmeyi başlat</button>
-        <button id="aria-list" hidden>aria2c listesi indir</button>
         <button id="stop-download" hidden>Sırayı durdur</button>
       </div>
     </div>
     <ul id="file-list"></ul>
   </section>
 </main>
+<dialog id="aria-dialog" aria-labelledby="aria-title">
+  <form method="dialog"><button style="float:right" aria-label="Kapat">×</button></form>
+  <h2 id="aria-title">aria2c ile indir</h2>
+  <p id="aria-folder"></p>
+  <label for="platform">İşletim sistemi</label>
+  <select id="platform">
+    <option value="windows">Windows · PowerShell</option>
+    <option value="linux">Linux · Terminal</option>
+    <option value="mac">macOS · Terminal</option>
+  </select>
+  <p>Hedef klasörde terminali açıp komutu yapıştır. ZIP bu klasöre kaydedilir.</p>
+  <textarea id="zip-command" aria-label="ZIP indirme komutu" readonly rows="4"></textarea>
+  <div class="actions">
+    <button class="primary" id="copy-zip">Komutu kopyala</button>
+    <button id="show-install" aria-expanded="false">aria2c kurulu değil mi?</button>
+  </div>
+  <div id="install-box" hidden>
+    <p id="install-note"></p>
+    <textarea id="install-command" aria-label="Kurulum komutu" readonly rows="2"></textarea>
+    <button id="copy-install">Kurulum komutunu kopyala</button>
+  </div>
+  <p id="copy-status" role="status"></p>
+  <p class="muted">Komut erişim kelimesini içerir. ZIP aktarımı kesilirse indirmeyi baştan başlat.</p>
+</dialog>
 <script>
   const byId = id => document.getElementById(id);
   function formatEta(seconds) {
@@ -161,7 +193,11 @@
           }
           toggle.onclick = () => setOpen(children.hidden);
           setOpen(openFolders.has(path));
-          row.append(toggle, zip, size);
+          const aria = document.createElement('button');
+          aria.className = 'aria';
+          aria.textContent = 'aria2c ile indir';
+          aria.onclick = () => openCommands(path);
+          row.append(toggle, zip, aria, size);
           item.append(row, children);
           list.append(item);
         }
@@ -347,7 +383,7 @@
   }
 
   async function compareFiles(local) {
-    byId('aria-list').hidden = byId('start-download').hidden = true;
+    byId('start-download').hidden = true;
     byId('local-select').disabled = byId('no-local').disabled = true;
     compareStatus.textContent = 'Dosyalar karşılaştırılıyor…';
     try {
@@ -358,7 +394,7 @@
       pending = missingFiles(files, local);
       const total = pending.reduce((sum, file) => sum + file.size, 0);
       compareStatus.textContent = `${files.length - pending.length} eşleşti · ${pending.length} indirilecek · ${bytes(total)}`;
-      byId('aria-list').hidden = byId('start-download').hidden = !pending.length;
+      byId('start-download').hidden = !pending.length;
     } catch {
       compareStatus.textContent = 'Liste alınamadı. Sunucu sürümünü ve bağlantıyı kontrol et.';
     } finally {
@@ -366,18 +402,59 @@
     }
   }
 
-  byId('aria-list').onclick = () => {
-    const lines = pending.map(file => {
-      const url = new URL('download', location.href);
-      url.searchParams.set('name', file.name);
-      const name = file.saveAs.replace(/[\x00-\x1f\x7f]/g, '_');
-      return url.href + '\n  out=' + name + '\n';
-    });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(lines, {type: 'text/plain'}));
-    link.download = 'lan-share.txt';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  const installation = {
+    windows: ['winget install --id aria2.aria2 --exact', 'WinGet ile kurduktan sonra PowerShell’i yeniden aç.'],
+    mac: ['brew install aria2', 'Bu komut için Homebrew gerekir.'],
+    linux: [
+      'if command -v apt-get >/dev/null; then sudo apt-get install -y aria2; elif command -v dnf >/dev/null; then sudo dnf install -y aria2; elif command -v pacman >/dev/null; then sudo pacman -S aria2; elif command -v zypper >/dev/null; then sudo zypper install aria2; else echo "Paket yöneticinden aria2 paketini kur."; fi',
+      'Debian, Ubuntu, Fedora, Arch ve openSUSE için paket yöneticisini otomatik seçer.'
+    ]
+  };
+
+  function updateCommands() {
+    const platform = byId('platform').value;
+    const program = platform === 'windows' ? 'aria2c.exe' : 'aria2c';
+    const url = new URL('backup.zip', location.href);
+    const folder = byId('aria-folder').textContent;
+    url.searchParams.set('folder', folder);
+    // Only insert literal, shell-safe filename characters into the command.
+    const filename = folder.split('/').pop().replace(/[^\p{L}\p{N} ._-]/gu, '_') + '.zip';
+    byId('zip-command').value = program + " -x 1 -s 1 --max-tries=1 -o '" + filename + "' '" + url.href + "'";
+    const [command, note] = installation[platform];
+    byId('install-command').value = command;
+    byId('install-note').textContent = note;
+    byId('copy-status').textContent = '';
+  }
+
+  function openCommands(path) {
+    byId('aria-folder').textContent = path;
+    byId('install-box').hidden = true;
+    byId('show-install').setAttribute('aria-expanded', 'false');
+    updateCommands();
+    byId('aria-dialog').showModal();
+  }
+
+  async function copyCommand(field) {
+    field.focus();
+    field.select();
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(field.value);
+      else if (!document.execCommand('copy')) throw new Error();
+      byId('copy-status').textContent = 'Komut kopyalandı.';
+    } catch {
+      byId('copy-status').textContent = 'Seçili komutu Ctrl+C veya ⌘C ile kopyala.';
+    }
+  }
+
+  if (/Mac/.test(navigator.platform)) byId('platform').value = 'mac';
+  else if (/Linux/.test(navigator.platform)) byId('platform').value = 'linux';
+  byId('platform').onchange = updateCommands;
+  byId('copy-zip').onclick = () => copyCommand(byId('zip-command'));
+  byId('copy-install').onclick = () => copyCommand(byId('install-command'));
+  byId('show-install').onclick = () => {
+    const box = byId('install-box');
+    box.hidden = !box.hidden;
+    byId('show-install').setAttribute('aria-expanded', String(!box.hidden));
   };
 
   function stopQueue() {
