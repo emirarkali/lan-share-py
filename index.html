@@ -118,8 +118,8 @@
     <button id="show-install" aria-expanded="false">aria2c kurulu değil mi?</button>
   </div>
   <details style="margin-top:14px">
-    <summary style="cursor:pointer">Bağlantı zaman aşımına uğrarsa alternatif komut</summary>
-    <p>aria2 ayarlarını ve proxy’yi atlayarak doğrudan bağlanır. ZIP’i farklı adla kaydeder.</p>
+    <summary style="cursor:pointer">Alternatif komut · Mevcut aria2 ayarlarını kullan</summary>
+    <p>Kayıtlı aria2 ve proxy ayarlarını kullanır. ZIP’i farklı adla kaydeder.</p>
     <textarea id="direct-command" aria-label="Doğrudan indirme komutu" readonly rows="4"></textarea>
     <button id="copy-direct">Alternatif komutu kopyala</button>
   </details>
@@ -425,9 +425,9 @@
     url.searchParams.set('folder', folder);
     // Only insert literal, shell-safe filename characters into the command.
     const filename = folder.split('/').pop().replace(/[^\p{L}\p{N} ._-]/gu, '_') + '.zip';
-    byId('zip-command').value = program + " -x 1 -s 1 --max-tries=1 -o '" + filename + "' '" + url.href + "'";
+    byId('zip-command').value = program + " --no-conf=true --no-proxy='*' -x 1 -s 1 -o '" + filename + "' '" + url.href + "'";
     const alternate = filename.slice(0, -4) + '-test.zip';
-    byId('direct-command').value = program + " --no-conf=true --no-proxy='*' -x 1 -s 1 -o '" + alternate + "' '" + url.href + "'";
+    byId('direct-command').value = program + " -x 1 -s 1 --max-tries=1 -o '" + alternate + "' '" + url.href + "'";
     const [command, note] = installation[platform];
     byId('install-command').value = command;
     byId('install-note').textContent = note;
