@@ -77,3 +77,15 @@ Tüm dosyalar için --folder seçeneğini kaldırın. Linux/macOS üzerinde py y
 Bağlantı kesilirse aynı komutu tekrarlayın. Araç klasör yapısını korur, değişmeyen dosyaların yarım kalan kısmını HTTP Range ile tamamlar. Geçici .lan-part- dosyaları hedefin yanında saklanır. Mevcut aynı boyutlu dosyalar içerik doğrulanmadan atlanır. Yarım ZIP dosyaları bu araçla devam ettirilemez.
 
 Run receive.py with the full sharing URL and a new destination. Repeat after interruption to resume individual files. Existing files are skipped by size, not verified by hash. ZIP streams do not support resumption.
+
+### Eksik dosyaları indir
+
+Tarayıcıda **Eksik dosyaları indir** ile daha önce indirdiğiniz klasörü seçin. Dosya adları ve boyutları cihazda karşılaştırılır. İlk seferde **Tüm dosyaları sıraya al** seçilebilir. Tarayıcı çoklu indirmeye izin isteyebilir. İndirmeler tek dizine kaydedilir. Aynı adlı dosyalara ayırt edici ek verilir. Bittiğinde klasörü yeniden karşılaştırın. Dosya içeriği doğrulanmaz.
+
+Alternatif olarak **aria2c listesi indir** ile bağlantıları kaydedin. Liste erişim kelimesini içerir, paylaşmayın. Listeyi ayrı bir klasöre taşıyıp orada çalıştırın:
+
+```sh
+aria2c -c -j 2 --auto-file-renaming=false -i lan-share.txt
+```
+
+Kesilirse aynı komutu tekrar çalıştırın. .aria2 dosyalarını koruyun. Sunucu yeniden başlarsa aynı kaynak dosyalar için listeyi yenileyin.

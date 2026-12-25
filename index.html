@@ -69,11 +69,27 @@
     <div class="heading">
       <h2>Yedeklenen dosyalar</h2>
       <div class="actions">
+        <button id="missing">Eksik dosyaları indir</button>
         <button id="refresh">Yenile</button>
         <a class="button primary" href="backup.zip">Tümünü ZIP olarak indir</a>
       </div>
     </div>
     <p class="muted" id="summary">Yükleniyor…</p>
+    <div id="compare" hidden>
+      <p>Önceki indirmelerin bulunduğu klasörü seç. İlk indirmede doğrudan tüm dosyaları seçebilirsin.</p>
+      <p class="muted">Karşılaştırma tarayıcıda ad ve boyuta göre yapılır. Dosyalar tek klasöre iner. Tarayıcı birden fazla indirme için izin isteyebilir.</p>
+      <div class="actions">
+        <button id="local-select">İndirilen klasörü seç</button>
+        <button id="no-local">Tüm dosyaları sıraya al</button>
+        <input id="local-folder" type="file" webkitdirectory multiple hidden>
+      </div>
+      <p id="compare-status" role="status"></p>
+      <div class="actions">
+        <button id="start-download" class="primary" hidden>İndirmeyi başlat</button>
+        <button id="aria-list" hidden>aria2c listesi indir</button>
+        <button id="stop-download" hidden>Sırayı durdur</button>
+      </div>
+    </div>
     <ul id="file-list"></ul>
   </section>
 </main>
@@ -305,6 +321,91 @@
       return;
     }
     upload(Array.from(event.dataTransfer.files));
+  };
+  const compareStatus = byId('compare-status');
+  let pending = [];
+  let timer;
+  byId('missing').onclick = () => {
+    byId('compare').hidden = !byId('compare').hidden;
+  };
+  byId('local-select').onclick = () => byId('local-folder').click();
+  byId('local-folder').onchange = event => {
+    const selected = Array.from(event.target.files);
+    event.target.value = '';
+    if (selected.length) compareFiles(selected);
+  };
+  byId('no-local').onclick = () => compareFiles([]);
+
+  function missingFiles(remote, local) {
+    const paths = new Map();
+    for (const file of local) {
+      const relative = file.webkitRelativePath || file.name;
+      paths.set(relative.substring(relative.indexOf('/') + 1), file.size);
+    }
+    return remote.filter(file => paths.get(file.name) !== file.size &&
+      paths.get(file.saveAs) !== file.size);
+  }
+
+  async function compareFiles(local) {
+    byId('aria-list').hidden = byId('start-download').hidden = true;
+    byId('local-select').disabled = byId('no-local').disabled = true;
+    compareStatus.textContent = 'Dosyalar karşılaştırılıyor…';
+    try {
+      const response = await fetch('files?flat=1', {cache: 'no-store'});
+      if (!response.ok) throw new Error();
+      const {files} = await response.json();
+      if (files.some(file => !file.saveAs)) throw new Error();
+      pending = missingFiles(files, local);
+      const total = pending.reduce((sum, file) => sum + file.size, 0);
+      compareStatus.textContent = `${files.length - pending.length} eşleşti · ${pending.length} indirilecek · ${bytes(total)}`;
+      byId('aria-list').hidden = byId('start-download').hidden = !pending.length;
+    } catch {
+      compareStatus.textContent = 'Liste alınamadı. Sunucu sürümünü ve bağlantıyı kontrol et.';
+    } finally {
+      byId('local-select').disabled = byId('no-local').disabled = false;
+    }
+  }
+
+  byId('aria-list').onclick = () => {
+    const lines = pending.map(file => {
+      const url = new URL('download', location.href);
+      url.searchParams.set('name', file.name);
+      const name = file.saveAs.replace(/[\x00-\x1f\x7f]/g, '_');
+      return url.href + '\n  out=' + name + '\n';
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(lines, {type: 'text/plain'}));
+    link.download = 'lan-share.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  };
+
+  function stopQueue() {
+    clearTimeout(timer);
+    byId('stop-download').hidden = true;
+    byId('local-select').disabled = byId('no-local').disabled = false;
+    compareStatus.textContent = 'İndirmeleri tarayıcıdan kontrol et. Eksikleri bulmak için klasörü tekrar seç.';
+  }
+  byId('stop-download').onclick = stopQueue;
+  byId('start-download').onclick = () => {
+    byId('start-download').hidden = true;
+    byId('stop-download').hidden = false;
+    byId('local-select').disabled = byId('no-local').disabled = true;
+    let index = 0;
+    function nextDownload() {
+      const file = pending[index++];
+      const link = document.createElement('a');
+      link.href = 'download?name=' + encodeURIComponent(file.name);
+      if (file.saveAs !== file.name.split('/').pop()) link.href += '&unique=1';
+      link.download = file.saveAs;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      compareStatus.textContent = `Tarayıcıya gönderildi: ${index}/${pending.length} · ${file.name}`;
+      if (index < pending.length) timer = setTimeout(nextDownload, 1000);
+      else stopQueue();
+    }
+    nextDownload();
   };
   byId('refresh').onclick = refresh;
   window.addEventListener('beforeunload', event => { if (uploading) { event.preventDefault(); event.returnValue = ''; } });

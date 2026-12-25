@@ -104,3 +104,14 @@ class ShareTest(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(url, headers=headers))
             self.assertEqual(error.exception.code, code)
+
+    def test_flat_downloads(self):
+        self.upload("A/x.txt", b"first")
+        self.upload("B/x.txt", b"other")
+        with urlopen(self.base + "files?flat=1") as response:
+            files = json.load(response)["files"]
+        self.assertNotEqual(files[0]["saveAs"], files[1]["saveAs"])
+        for item in files:
+            with urlopen(self.base + "download?name=" + quote(item["name"]) + "&unique=1") as response:
+                self.assertIn(item["saveAs"], response.headers["Content-Disposition"])
+                self.assertEqual(response.read(), (self.server.root / item["name"]).read_bytes())

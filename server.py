@@ -1,3 +1,4 @@
+from collections import Counter
 import hashlib
 import socket
 import time
@@ -21,6 +22,12 @@ from access import AttemptLimit, new_token
 BUFFER_SIZE = 1024 * 1024
 LOGIN = Path(__file__).with_name("login.html").read_bytes()
 PAGE = Path(__file__).with_name("index.html").read_bytes()
+
+
+def unique_name(name):
+    path = Path(name)
+    suffix = hashlib.sha256(name.encode()).hexdigest()[:12]
+    return f"{path.stem}-{suffix}{path.suffix}"
 
 
 def version(stat):
@@ -123,6 +130,11 @@ class ShareHandler(BaseHTTPRequestHandler):
         elif route == "files":
             files = [{"name": path.relative_to(self.server.root).as_posix(), "size": size}
                      for path, size in self.entries()]
+            if "flat" in query:
+                counts = Counter(Path(f["name"]).name.casefold() for f in files)
+                for item in files:
+                    name = Path(item["name"]).name
+                    item["saveAs"] = unique_name(item["name"]) if counts[name.casefold()] > 1 else name
             self.send_json({"files": files, "free": shutil.disk_usage(self.server.root).free})
         elif route == "manifest":
             files = []
@@ -170,7 +182,8 @@ class ShareHandler(BaseHTTPRequestHandler):
                     self.send_header("Accept-Ranges", "bytes")
                     self.send_header("ETag", tag)
                     self.send_header("Content-Type", "application/octet-stream")
-                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(path.name, safe=""))
+                    filename = unique_name(path.relative_to(self.server.root).as_posix()) if "unique" in query else path.name
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename, safe=""))
                     remaining = end - start + 1
                     self.send_header("Content-Length", str(remaining))
                     self.end_headers()
