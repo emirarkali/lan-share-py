@@ -81,3 +81,26 @@ class ShareTest(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 self.upload(name, b"x")
             self.assertEqual(error.exception.code, 400)
+
+    def test_resume(self):
+        import receive
+        import hashlib
+        name = "Test/örnek.bin"
+        self.upload(name, b"abcdef")
+        with urlopen(self.base + "manifest") as response:
+            item = json.load(response)[0]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve() / "new"
+            tag = '"' + item["version"] + '"'
+            key = hashlib.sha256((str(root) + name + tag).encode()).hexdigest()
+            (root.parent / (".lan-part-" + key)).write_bytes(b"abc")
+            receive.receive(self.base, root, item)
+            self.assertEqual((root / name).read_bytes(), b"abcdef")
+        url = self.base + "download?name=" + quote(name)
+        with urlopen(Request(url, headers={"Range": "bytes=1-3"})) as response:
+            self.assertEqual(response.status, 206)
+            self.assertEqual(response.read(), b"bcd")
+        for headers, code in [({"Range": "bytes=6-"}, 416), ({"If-Match": '"old"'}, 412)]:
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(url, headers=headers))
+            self.assertEqual(error.exception.code, code)

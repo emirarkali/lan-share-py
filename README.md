@@ -64,3 +64,16 @@ Reselect a folder to upload missing files only. Matching relative paths and size
 ## Tests
 
 Run `python -m unittest -v` inside the virtual environment. Tests use a temporary folder and loopback port.
+
+## ZIP olmadan indirme / Resumable folder download
+
+Alıcı bilgisayarda Python 3.12+ ile depo klasöründen çalıştırın. Örnek adresi sunucunun **tam kelimeli bağlantısıyla** değiştirin. Yeni, boş bir hedef klasör seçin.
+
+```powershell
+py receive.py "http://192.168.1.25:8000/apple/" "D:\GeriAl" --folder "ÇEKİMLER/avrupa tur"
+```
+
+Tüm dosyalar için --folder seçeneğini kaldırın. Linux/macOS üzerinde py yerine python3 kullanın.
+Bağlantı kesilirse aynı komutu tekrarlayın. Araç klasör yapısını korur, değişmeyen dosyaların yarım kalan kısmını HTTP Range ile tamamlar. Geçici .lan-part- dosyaları hedefin yanında saklanır. Mevcut aynı boyutlu dosyalar içerik doğrulanmadan atlanır. Yarım ZIP dosyaları bu araçla devam ettirilemez.
+
+Run receive.py with the full sharing URL and a new destination. Repeat after interruption to resume individual files. Existing files are skipped by size, not verified by hash. ZIP streams do not support resumption.

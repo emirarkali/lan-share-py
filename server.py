@@ -1,3 +1,4 @@
+import hashlib
 import socket
 import time
 import math
@@ -20,6 +21,11 @@ from access import AttemptLimit, new_token
 BUFFER_SIZE = 1024 * 1024
 LOGIN = Path(__file__).with_name("login.html").read_bytes()
 PAGE = Path(__file__).with_name("index.html").read_bytes()
+
+
+def version(stat):
+    identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return hashlib.sha256(str(identity).encode()).hexdigest()
 
 
 def format_eta(seconds):
@@ -118,22 +124,66 @@ class ShareHandler(BaseHTTPRequestHandler):
             files = [{"name": path.relative_to(self.server.root).as_posix(), "size": size}
                      for path, size in self.entries()]
             self.send_json({"files": files, "free": shutil.disk_usage(self.server.root).free})
+        elif route == "manifest":
+            files = []
+            for path, _ in self.entries():
+                stat = path.stat()
+                files.append({"name": path.relative_to(self.server.root).as_posix(),
+                              "size": stat.st_size, "version": version(stat)})
+            self.send_json(files)
         elif route == "download":
             try:
                 path = self.file_path(query.get("name", [""])[0])
                 if not path.is_file():
                     raise FileNotFoundError
                 with path.open("rb") as file:
-                    size = os.fstat(file.fileno()).st_size
-                    self.send_response(200)
+                    stat = os.fstat(file.fileno())
+                    size = stat.st_size
+                    tag = '"' + version(stat) + '"'
+                    if self.headers.get("If-Match", tag) != tag:
+                        self.send_error(412)
+                        return
+                    start, end = 0, size - 1
+                    requested = self.headers.get("Range")
+                    if requested and self.headers.get("If-Range", tag) == tag:
+                        try:
+                            if not requested.startswith("bytes="):
+                                raise ValueError
+                            first, last = requested[6:].split("-", 1)
+                            if first:
+                                start = int(first)
+                                if last:
+                                    end = min(end, int(last))
+                            else:
+                                start = max(0, size - int(last))
+                            if not 0 <= start <= end:
+                                raise ValueError
+                        except ValueError:
+                            self.send_response(416)
+                            self.send_header("Content-Range", f"bytes */{size}")
+                            self.end_headers()
+                            return
+                        self.send_response(206)
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                    else:
+                        self.send_response(200)
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("ETag", tag)
                     self.send_header("Content-Type", "application/octet-stream")
                     self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(path.name, safe=""))
-                    self.send_header("Content-Length", str(size))
+                    remaining = end - start + 1
+                    self.send_header("Content-Length", str(remaining))
                     self.end_headers()
-                    shutil.copyfileobj(file, self.wfile, BUFFER_SIZE)
+                    file.seek(start)
+                    while remaining:
+                        chunk = file.read(min(remaining, BUFFER_SIZE))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
             except (ValueError, FileNotFoundError):
                 self.send_error(404)
-            except (BrokenPipeError, ConnectionResetError):
+            except ConnectionError:
                 pass
         elif route == "backup.zip":
             folder = self.server.root
@@ -158,7 +208,7 @@ class ShareHandler(BaseHTTPRequestHandler):
                                      allowZip64=True, strict_timestamps=False) as archive:
                     for path in files:
                         archive.write(path, path.relative_to(folder).as_posix())
-            except (BrokenPipeError, ConnectionResetError):
+            except ConnectionError:
                 pass
         else:
             self.send_error(404)
@@ -220,7 +270,7 @@ class ShareHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "Bu isimde bir dosya zaten var."}, 409)
         except (ValueError, OverflowError) as error:
             self.send_json({"error": str(error)}, 400)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass
         except OSError as error:
             message = "Yeterli disk alanı yok." if error.errno == errno.ENOSPC else "Dosya kaydedilemedi."
